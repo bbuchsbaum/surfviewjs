@@ -1,0 +1,76 @@
+/* The film is split: cortex above, its skyline and the route between two summits below. */
+#app[data-scenario='summits'] .summits-film {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) minmax(190px, 36%);
+  gap: var(--gap);
+  background: var(--room);
+}
+
+#app[data-scenario='summits'] .summits-cortex {
+  position: relative;
+  min-height: 0;
+  background: var(--d0);
+}
+
+#app[data-scenario='summits'] .summits-plots {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: var(--gap);
+  min-height: 0;
+}
+
+#app[data-scenario='summits'] .summits-plot {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--d0);
+  --summit-font: var(--font-data);
+  --summit-ink: var(--ink-hi);
+  --summit-muted: var(--ink-lo);
+  --summit-rule: var(--d3);
+  --summit-ground: var(--d0);
+  --summit-mark: var(--mark);
+  --summit-mark-ink: var(--mark-ink);
+}
+
+#app[data-scenario='summits'] .summits-plot svg {
+  position: absolute;
+  inset: 0;
+}
+
+#app[data-scenario='summits'] .summits-plot [data-focus]:focus {
+  outline: none;
+}
+
+#app[data-scenario='summits'] .summits-plot [data-focus]:focus-visible {
+  outline: 2px solid var(--mark);
+  outline-offset: 1px;
+}
+
+/* The bottom orientation letter would print over the plots; the side letters move up to the cortex. */
+#app[data-scenario='summits'] .film-orient-bottom {
+  display: none;
+}
+
+#app[data-scenario='summits'] .film-orient-left,
+#app[data-scenario='summits'] .film-orient-right {
+  top: 32%;
+}
+
+@media (max-width: 760px) {
+  #app[data-scenario='summits'] .film {
+    min-height: 880px;
+  }
+
+  #app[data-scenario='summits'] .summits-film {
+    grid-template-rows: minmax(0, 1fr) 400px;
+  }
+
+  #app[data-scenario='summits'] .summits-plots {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 1fr 1fr;
+  }
+}

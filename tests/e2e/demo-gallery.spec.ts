@@ -45,7 +45,7 @@ test('opens First look by default with a rendered cortex, live film overlays and
   await expect(page.getByRole('group', { name: 'Surfaces' })).toBeVisible();
   await expect(page.getByRole('group', { name: 'Atlases' })).toBeVisible();
   await expect(page.getByRole('group', { name: 'Workflows' })).toBeVisible();
-  await expect(page.locator('.frame')).toHaveCount(14);
+  await expect(page.locator('.frame')).toHaveCount(15);
   await expect(chapter(page, 'First look')).toHaveAttribute('aria-current', 'page');
 
   await expect(page.locator('#viewer-slot canvas')).toBeVisible();

@@ -11,6 +11,7 @@ import { FlatMapChart } from '../flatmap/FlatMapChart';
 import { buildFlatMapRasterSteps } from '../flatmap/FlatMapRasterPlan';
 import { FlatMapFrame, FlatMapSampler, PreparedFlatMapTile } from '../flatmap/FlatMapSamplingPlan';
 import { buildSurfaceReliefSteps } from '../relief/SurfaceRelief';
+import { resampleSummitsSteps } from '../summits/SummitResampling';
 
 let executor = new GeometryExecutor({ timeSliceMs: 4 });
 type Resource = PreparedSurfaceSmoothing | SurfaceDomain | SurfaceMetric | SurfaceSmoothingPlan | SurfaceResamplingPlan | RibbonIntegrationPlan | GeodesicIndex | FlatMapChart | FlatMapFrame | FlatMapSampler | PreparedFlatMapTile;
@@ -90,6 +91,7 @@ function* execute(command: GeometryWorkerCommand): Generator<void, unknown, void
     }
     case 'geodesic-index': return retain(new GeodesicIndex(resource(command.metric, SurfaceMetric), command.options), [command.metric]);
     case 'geodesic-query': return yield* resource(command.index, GeodesicIndex).querySteps(command.seeds, command.radiusMm);
+    case 'summit-resample': return yield* resampleSummitsSteps(resource(command.domain, SurfaceDomain), { budgetBytes: executor.budgetBytes, ...command.input });
     case 'release': release(command.handle); return;
   }
 }

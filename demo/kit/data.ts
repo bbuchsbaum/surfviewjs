@@ -6,7 +6,9 @@ import { loadGiftiMetric } from './layers-metric';
 export const MESH_URLS = {
   fsaverage5Left: new URL('../../tests/data/fsaverage5-lh-pial.gii', import.meta.url).href,
   fsaverage5Right: new URL('../../tests/data/fsaverage5-rh-pial.gii', import.meta.url).href,
-  fsLR32kLeftInflated: new URL('../../tests/data/fs_LR.32k.L.inflated.surf.gii', import.meta.url).href
+  fsLR32kLeftInflated: new URL('../../tests/data/fs_LR.32k.L.inflated.surf.gii', import.meta.url).href,
+  /** The folded surface behind the inflated one (same vertices): use it for areas and distances. */
+  fsLR32kLeftMidthickness: new URL('../../tests/data/fs_LR.32k.L.midthickness.surf.gii', import.meta.url).href
 } as const;
 
 export type MeshName = keyof typeof MESH_URLS;

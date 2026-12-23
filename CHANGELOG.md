@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `surfview/summits`, an optional entry that treats a surface map as terrain.
+  `buildSummitTree` holds the clusters at every threshold at once, with the
+  pass and dip between any two places; `layoutSkyline` and `SummitSkylineView`
+  draw it as a mountain range whose width is cortical area; `SurfaceContours`
+  draws contour lines on the displayed surface.
+- `resampleSummits` and `resampleSummitsInWorker` redraw participants and
+  measure how often the dip between two summits returns. This is a stability
+  description, not a p-value; the Summits guide reports how often it misleads.
+- A Summits demo chapter.
+
 ## [3.4.0] - 2026-11-18
 
 Report widgets now match static (CPU-rendered) report figures and carry a

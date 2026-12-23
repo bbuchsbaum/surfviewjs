@@ -108,6 +108,7 @@ export default defineConfig({
             { text: 'Surfaces', link: '/guide/surfaces' },
             { text: 'Surface geometry', link: '/guide/surface-geometry' },
             { text: 'Quantitative flatmaps', link: '/guide/quantitative-flatmaps' },
+            { text: 'Summits', link: '/guide/summits' },
             { text: 'Atlas illustration', link: '/guide/atlas-illustration' },
             { text: 'Layers', link: '/guide/layers' },
             { text: 'Colormaps', link: '/guide/colormaps' },

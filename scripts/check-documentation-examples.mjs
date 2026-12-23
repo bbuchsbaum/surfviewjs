@@ -58,6 +58,8 @@ const geometryGuide = await readFile(join(projectRoot, 'docs/guide/surface-geome
 assert.ok(geometryGuide.includes('<<< ../../examples/surface-geometry.ts'));
 const flatmapGuide = await readFile(join(projectRoot, 'docs/guide/quantitative-flatmaps.md'), 'utf8');
 assert.ok(flatmapGuide.includes('<<< ../../examples/quantitative-flatmap.ts'));
+const summitsGuide = await readFile(join(projectRoot, 'docs/guide/summits.md'), 'utf8');
+assert.ok(summitsGuide.includes('<<< ../../examples/summits.ts'));
 
 process.stdout.write(
   'documentation example linkage passed: README and guides use the canonical packed-consumer examples\n'
