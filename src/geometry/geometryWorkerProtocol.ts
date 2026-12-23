@@ -9,6 +9,7 @@ import type { FlatMapChartOptions } from '../flatmap/FlatMapChart';
 import type { FlatMapRasterGrid, FlatMapTile } from '../flatmap/FlatMapRasterPlan';
 import type { FlatMapVolumeSource, FlatMapMissingPolicy, FlatMapSamples } from '../flatmap/FlatMapSamplingPlan';
 import type { SurfaceReliefOptions } from '../relief/SurfaceRelief';
+import type { SummitResamplingInput } from '../summits/SummitResampling';
 
 export interface GeometryWorkerDiagnostics { resources: number; retainedBytes: number; pendingJobs: number }
 export type GeometryWorkerCommand =
@@ -33,6 +34,7 @@ export type GeometryWorkerCommand =
   | { type: 'geodesic'; metric: string; seeds: Uint32Array; radiusMm: number; method?: 'edge' | 'triangle-pair'; barrier?: Uint8Array }
   | { type: 'geodesic-index'; metric: string; options?: GeodesicOptions }
   | { type: 'geodesic-query'; index: string; seeds: Uint32Array; radiusMm: number }
+  | { type: 'summit-resample'; domain: string; input: SummitResamplingInput }
   | { type: 'release'; handle: string };
 /** Result types for the quantitative feature's protocol boundary. */
 export interface FlatMapWorkerResults {

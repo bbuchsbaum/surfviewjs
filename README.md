@@ -95,6 +95,7 @@ or the [guided first workflow](docs/guide/getting-started.md).
 | `surfview/react` | React viewer and hook | ESM |
 | `surfview/controls` | Host-mounted scientific controls | ESM |
 | `surfview/controls/react` | React controls adapter | ESM |
+| `surfview/summits` | Merge trees, contours, skyline and participant resampling | ESM |
 | `surfview/report` | Portable report-scene mounting | ESM |
 
 The package exports declarations for every entry point. Optional React and
