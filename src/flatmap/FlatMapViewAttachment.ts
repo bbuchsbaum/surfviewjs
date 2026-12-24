@@ -6,8 +6,8 @@ import type { FlatMapRasterGrid, FlatMapTile } from './FlatMapRasterPlan';
 import type { FlatMapSamples } from './FlatMapSamplingPlan';
 import { chartStorage } from './FlatMapChart';
 
-/** Longest wait between progressive repaints while tiles arrive. */
-const PROGRESS_INTERVAL_MS = 250;
+/** Wait before the first progressive repaint; each later one waits twice as long as the last. */
+const FIRST_PROGRESS_MS = 250;
 
 /** A view attachment borrows its controller/renderer; detach does not dispose shared resources. */
 export class FlatMapViewAttachment {
@@ -33,16 +33,17 @@ export class FlatMapViewAttachment {
     this.preparation = preparation;
     try {
       // Every repaint also redraws whatever 3D surface shares the field, and the next tile waits
-      // for it. Show progress at intervals rather than paying that once per tile.
-      let pending: Array<[FlatMapTile, FlatMapSamples]> = [], painted = performance.now();
+      // for it. Show progress a few times rather than paying
+      // that once per tile; the doubling keeps the count low where a repaint itself is slow.
+      let pending: Array<[FlatMapTile, FlatMapSamples]> = [], painted = performance.now(), wait = FIRST_PROGRESS_MS;
       const paint = () => {
         if (this.detached || !pending.length) return;
         for (const [tile, samples] of pending) this.renderer.updateTile(tile, samples);
-        pending = []; this.view.render(); painted = performance.now();
+        pending = []; this.view.render(); painted = performance.now(); wait *= 2;
       };
       await this.controller.render(grid, (tile, samples) => {
         pending.push([tile, samples]);
-        if (performance.now() - painted >= PROGRESS_INTERVAL_MS) paint();
+        if (performance.now() - painted >= wait) paint();
       }, preparation.signal);
       paint();
     } finally { if (this.preparation === preparation) this.preparation = undefined; }

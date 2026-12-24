@@ -40,30 +40,45 @@ function smoothingContext(metric: SurfaceMetric, options: SurfaceSmoothingOption
   if (method !== 'edge' && method !== 'triangle-pair') throw new GeometryError('invalid-shape', 'Unknown geodesic method');
   const roi = options.roi?.slice(), sigma = fwhm / Math.sqrt(8 * Math.log(2)), areas = fwhm ? computeVertexAreas(metric) : new Float64Array();
   const index = fwhm ? new GeodesicIndex(metric, { method, barrier: options.maskMode === 'barrier' ? roi : undefined, budgetBytes: budget }) : undefined;
-  return { fwhm, cutoff, n, budget, roi, sigma, areas, index, method };
+  const row: SmoothingRow = { size: 0, vertices: new Uint32Array(64), weights: new Float64Array(64), mass: 0 };
+  // Holds weights by vertex while a row is sorted; only entries of the current row are ever read.
+  const byVertex = new Float64Array(fwhm ? n : 0);
+  return { fwhm, cutoff, n, budget, roi, sigma, areas, index, method, row, byVertex };
 }
-function* smoothingRow(v: number, context: ReturnType<typeof smoothingContext>): Generator<void, Map<number, number>, void> {
-  const { fwhm, cutoff, roi, sigma, areas, index } = context;
-  const row = new Map<number, number>();
-    if (!roi || roi[v]) {
-      if (!fwhm) row.set(v, 1);
-      else {
-        const neighborhood = yield* index!.querySteps([v], cutoff * sigma);
-        neighborhood.vertices.forEach((w, j) => { if ((!roi || roi[w]) && areas[w]! > 0) row.set(w, Math.exp(-0.5 * (neighborhood.distances[j]! / sigma) ** 2) * areas[w]!); });
-      }
-    }
+/** One vertex's neighborhood in ascending vertex order. The arrays are reused by the next row. */
+interface SmoothingRow { size: number; vertices: Uint32Array; weights: Float64Array; mass: number }
+function* smoothingRow(v: number, context: ReturnType<typeof smoothingContext>): Generator<void, SmoothingRow, void> {
+  const { fwhm, cutoff, roi, sigma, areas, index, row, byVertex } = context;
+  row.size = 0; row.mass = 0;
+  if (roi && !roi[v]) return row;
+  if (!fwhm) { row.vertices[0] = v; row.weights[0] = row.mass = row.size = 1; return row; }
+  const { vertices, distances } = yield* index!.querySteps([v], cutoff * sigma);
+  if (row.vertices.length < vertices.length) {
+    const capacity = Math.min(context.n, vertices.length * 2);
+    row.vertices = new Uint32Array(capacity); row.weights = new Float64Array(capacity);
+  }
+  let size = 0;
+  for (let j = 0; j < vertices.length; j++) {
+    const w = vertices[j]!;
+    if ((roi && !roi[w]) || !(areas[w]! > 0)) continue;
+    const weight = Math.exp(-0.5 * (distances[j]! / sigma) ** 2) * areas[w]!;
+    byVertex[w] = weight; row.mass += weight; row.vertices[size++] = w;
+  }
+  row.vertices.subarray(0, size).sort();
+  for (let j = 0; j < size; j++) row.weights[j] = byVertex[row.vertices[j]!]!;
+  row.size = size;
   return row;
 }
 export function* buildSurfaceSmoothingPlanSteps(metric: SurfaceMetric, options: SurfaceSmoothingOptions): Generator<void, SurfaceSmoothingPlan, void> {
   const context = smoothingContext(metric, options), { n, budget, index, fwhm, cutoff } = context;
   const offsets = new Uint32Array(n + 1);
-  const setupBytes = (index?.byteLength ?? 0) + context.areas.byteLength + (context.roi?.byteLength ?? 0);
+  const setupBytes = (index?.byteLength ?? 0) + context.areas.byteLength + context.byVertex.byteLength + (context.roi?.byteLength ?? 0);
   let entries = 0, largestRow = 0;
   // Count first so final buffers have exact sizes; no growing JS arrays or final CSR copy.
   for (let v = 0; v < n; v++) {
     const row = yield* smoothingRow(v, context);
     largestRow = Math.max(largestRow, row.size);
-    for (const weight of row.values()) if (weight > 0) entries++;
+    for (let j = 0; j < row.size; j++) if (row.weights[j]! > 0) entries++;
     if (entries > 0xffffffff) throw new GeometryError('budget-exceeded', 'CSR entry count exceeds uint32 capacity');
     offsets[v + 1] = entries;
     checkBudget(setupBytes + offsets.byteLength + n * 8 + entries * 12 + largestRow * 128, budget);
@@ -72,11 +87,10 @@ export function* buildSurfaceSmoothingPlanSteps(metric: SurfaceMetric, options: 
   const indices = new Uint32Array(entries), weights = new Float64Array(entries);
   for (let v = 0; v < n; v++) {
     const row = yield* smoothingRow(v, context);
-    let mass = 0; for (const weight of row.values()) mass += weight;
     let cursor = offsets[v]!;
-    for (const vertex of [...row.keys()].sort((a, b) => a - b)) {
-      const weight = row.get(vertex)!;
-      if (weight > 0) { indices[cursor] = vertex; weights[cursor++] = weight / mass; }
+    for (let j = 0; j < row.size; j++) {
+      const weight = row.weights[j]!;
+      if (weight > 0) { indices[cursor] = row.vertices[j]!; weights[cursor++] = weight / row.mass; }
     }
     if (cursor !== offsets[v + 1]) throw new GeometryError('invalid-weights', 'Smoothing support changed during construction');
     yield;
@@ -99,11 +113,10 @@ function* streamSmoothing(metric: SurfaceMetric, values: ArrayLike<number>, smoo
   const result = { values: new Float64Array(n), coverage: new Float64Array(n), valid: new Uint8Array(n) }; result.values.fill(NaN);
   for (let v = 0; v < n; v++) {
     const row = yield* smoothingRow(v, context);
-    checkBudget((index?.byteLength ?? 0) + n * 32 + row.size * 128, budget);
-    let nominal = 0, mass = 0, sum = 0, complete = true;
-    for (const w of row.values()) nominal += w;
-    for (const vertex of [...row.keys()].sort((a, b) => a - b)) {
-      const weight = row.get(vertex)! / nominal, value = values[vertex]!;
+    checkBudget((index?.byteLength ?? 0) + n * 40 + row.size * 128, budget);
+    let mass = 0, sum = 0, complete = true;
+    for (let j = 0; j < row.size; j++) {
+      const vertex = row.vertices[j]!, weight = row.weights[j]! / row.mass, value = values[vertex]!;
       if (!Number.isFinite(value) || (options.validity && !options.validity[vertex])) { complete = false; continue; }
       mass += weight; sum += weight * value;
     }
@@ -138,23 +151,22 @@ export function smoothSurfaceBatchSteps(metric: SurfaceMetric, frames: readonly 
 }
 function* streamBatch(metric: SurfaceMetric, frames: readonly Float64Array[], smoothing: SurfaceSmoothingOptions, options: SurfaceSmoothingBatchOptions): Generator<void, SurfaceComputationResult[], void> {
   const context = smoothingContext(metric, smoothing), { n, budget, index } = context;
-  const ownedBytes = n * (frames.length * 25 + 8 + (context.roi ? 1 : 0) + (options.validity ? 1 : 0) + (options.frameValidity ? frames.length : 0)) + (index?.byteLength ?? 0);
+  const ownedBytes = n * (frames.length * 25 + 16 + (context.roi ? 1 : 0) + (options.validity ? 1 : 0) + (options.frameValidity ? frames.length : 0)) + (index?.byteLength ?? 0);
   checkBudget(ownedBytes, budget);
   const min = options.minCoverage ?? (options.missing === 'strict' ? 1 : 0);
   const results = frames.map(() => ({ values: new Float64Array(n).fill(NaN), coverage: new Float64Array(n), valid: new Uint8Array(n) }));
   for (let row = 0; row < n; row++) {
     const weights = yield* smoothingRow(row, context);
     checkBudget(ownedBytes + weights.size * 144, budget);
-    let nominal = 0; for (const w of weights.values()) nominal += w;
-    const columns = [...weights.keys()].sort((a, b) => a - b);
-    const normalized = Float64Array.from(columns, col => weights.get(col)! / nominal);
+    const { size, vertices: columns } = weights;
+    for (let j = 0; j < size; j++) weights.weights[j]! /= weights.mass;
     for (let f = 0; f < frames.length; f++) {
       let mass = 0, sum = 0, complete = true;
       const frame = frames[f]!, mask = options.frameValidity?.[f], result = results[f]!;
-      for (let j = 0; j < columns.length; j++) {
+      for (let j = 0; j < size; j++) {
         const col = columns[j]!, value = frame[col]!;
         if (!Number.isFinite(value) || (options.validity && !options.validity[col]) || (mask && !mask[col])) { complete = false; continue; }
-        const w = normalized[j]!; mass += w; sum += w * value;
+        const w = weights.weights[j]!; mass += w; sum += w * value;
       }
       result.coverage[row] = Math.min(1, mass);
       if (mass > 0 && mass + 1e-12 >= min && (options.missing !== 'strict' || complete)) { result.values[row] = sum / mass; result.valid[row] = 1; }
