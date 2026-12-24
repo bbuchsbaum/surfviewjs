@@ -49,34 +49,21 @@ try {
     'No critical development advisory is allowlisted'
   );
 
+  // Reviewed 2026-12-24: VitePress 1.x asks for Vite 5, which has no patched release, so
+  // package.json overrides it to a fixed Vite 6. No high advisory needs an exception.
   const high = vulnerabilities.filter(item => item.severity === 'high');
   assert.deepEqual(
-    high.map(item => item.name).sort(),
-    ['vite'],
-    'Only the reviewed VitePress-nested Vite advisory may remain high'
+    high.map(item => item.name),
+    [],
+    'No high development advisory is allowlisted'
   );
-
-  const nestedVite = high[0];
-  assert.equal(nestedVite.isDirect, false);
-  assert.deepEqual(nestedVite.nodes, ['node_modules/vitepress/node_modules/vite']);
-  const highAdvisoryUrls = nestedVite.via
-    .filter(item => typeof item === 'object' && item.severity === 'high')
-    .map(item => item.url)
-    .sort();
-  // Reviewed 2026-11-05: VitePress pins its own Vite (docs dev server only,
-  // never shipped). GHSA-587h-7wmj-h5pm (launch-editor `fs.existsSync()`
-  // bypass, Windows dev server) is high and has no fix within VitePress's Vite
-  // range; the previously reviewed GHSA-fx2h-pf6j-xcff is now rated moderate.
-  assert.deepEqual(highAdvisoryUrls, [
-    'https://github.com/advisories/GHSA-587h-7wmj-h5pm'
-  ]);
 
   const remaining = vulnerabilities
     .map(item => `${item.name}:${item.severity}`)
     .sort()
     .join(', ');
   process.stdout.write(
-    'dependency audit policy passed: runtime=0; critical=0; ' +
+    'dependency audit policy passed: runtime=0; critical=0; high=0; ' +
     `reviewed development findings=${remaining}\n`
   );
 } finally {

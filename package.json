@@ -189,5 +189,10 @@
       "path": "dist/surfview.flatmap.es.js",
       "limit": "20 KB"
     }
-  ]
+  ],
+  "overrides": {
+    "vitepress": {
+      "vite": "^6.4.6"
+    }
+  }
 }
