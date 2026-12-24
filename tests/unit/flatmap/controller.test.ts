@@ -116,3 +116,29 @@ it('shares pending registration after cancellation and retains geometry across f
   controller.dispose();
   expect(handles.size).toBe(0);
 });
+
+it('repaints the view at intervals, not once per tile, and still delivers every tile', async () => {
+  const { controller, chart } = fixture();
+  const render = vi.fn(), updateTile = vi.fn();
+  const view = { vertices: [0, 0, 0, 1, 0, 0, 0, 1, 0], faces: chart.copyFaces(),
+    attachQuantitative() {}, detachQuantitative() {}, render } as unknown as FlatMapView;
+  const attachment = new FlatMapViewAttachment(view, controller, { setGrid() {}, updateTile } as unknown as FlatMapRenderer);
+  let now = 0;
+  const clock = vi.spyOn(performance, 'now').mockImplementation(() => now);
+  try {
+    await attachment.prepare(64);
+    const tiles = updateTile.mock.calls.length;
+    expect(tiles).toBe((64 / controller.tileSize) ** 2);
+    expect(tiles).toBeGreaterThan(4);
+    expect(render).toHaveBeenCalledTimes(1); // no time passed: only the final paint
+    render.mockClear(); updateTile.mockClear();
+    updateTile.mockImplementation(() => {});
+    const progress = controller.on('progress', () => { now += 125; });
+    await attachment.prepare(64);
+    progress();
+    expect(updateTile).toHaveBeenCalledTimes(tiles);
+    expect(render.mock.calls.length).toBeGreaterThan(1);
+    expect(render.mock.calls.length).toBeLessThanOrEqual(tiles / 2 + 1);
+  } finally { clock.mockRestore(); }
+  attachment.dispose(); controller.dispose();
+});

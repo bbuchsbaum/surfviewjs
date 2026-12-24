@@ -206,7 +206,7 @@ jobs:
 
   visual-regression:
     name: Controls visual regression (Node 24, macOS)
-    runs-on: macos-14
+    runs-on: macos-15
     timeout-minutes: 20
     steps:
       - name: Checkout

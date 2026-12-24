@@ -17,6 +17,19 @@ interface Job {
   removeAbort: () => void;
 }
 
+/**
+ * Let queued events run (a cancel message, input, a frame) before the next slice. Browsers hold
+ * nested setTimeout(0) calls for at least 4 ms, which left a worker idle about half the time.
+ */
+function yieldToEvents(): Promise<void> {
+  if (typeof MessageChannel === 'undefined') return new Promise(resolve => setTimeout(resolve, 0));
+  return new Promise(resolve => {
+    const { port1, port2 } = new MessageChannel();
+    port1.onmessage = () => { port1.close(); resolve(); };
+    port2.postMessage(null);
+  });
+}
+
 /** Cooperative execution of resumable geometry kernels, with bounded retained plan storage. */
 export class GeometryExecutor {
   private queue: Job[] = [];
@@ -114,7 +127,7 @@ export class GeometryExecutor {
               const next = job.iterator.next();
               if (next.done) { this.validate(job); job.resolve(next.value); complete = true; break; }
             } while (performance.now() - start < this.timeSliceMs);
-            if (!complete) await new Promise<void>(resolve => setTimeout(resolve, 0));
+            if (!complete) await yieldToEvents();
           }
         } catch (error) {
           try { job.iterator.return(undefined); } catch { /* Preserve original error. */ }

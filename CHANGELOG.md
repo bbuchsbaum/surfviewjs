@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- Geometry workers no longer sit idle between time slices. The executor yielded
+  through `setTimeout`, which browsers hold for at least 4 ms, about as long as
+  a slice.
+- Preparing a quantitative flat map repaints the view at most every 250 ms and
+  once at the end, not once per tile. Each repaint also redrew the linked 3D
+  surface and delayed the next tile.
+
 ## [3.4.0] - 2026-11-18
 
 Report widgets now match static (CPU-rendered) report figures and carry a
